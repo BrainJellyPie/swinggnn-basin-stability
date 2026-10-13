@@ -1,0 +1,11 @@
+data/
+cache/
+ckpt/
+preds/
+results/
+logs/
+analysis/
+queue.txt
+*.lock
+*.tmp
+__pycache__/

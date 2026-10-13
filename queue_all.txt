@@ -1,0 +1,35 @@
+python3 exp.py --tag main --methods Final --seeds 0 --ckpt
+python3 exp.py --tag main --methods DBGNN --seeds 0 --onecycle
+python3 exp.py --tag main --methods GraphConv+int-pd,GraphConv+int,TAG+int --seeds 0,1,2
+python3 exp.py --tag main --methods Final --seeds 1 --ckpt
+python3 exp.py --tag main --methods ResGatedGCN,TAG,GraphConv --seeds 0,1,2
+python3 classic.py --tag main --methods XGB-int,LGBM-int,LGBM-official,MLP1-official,LinReg-official,Ridge-phys --seeds 0,1,2
+python3 exp.py --tag main --methods DBGNN --seeds 1 --onecycle
+python3 exp.py --tag main --methods Final --seeds 2 --ckpt
+python3 exp.py --tag main --methods PNA --seeds 0,1,2
+python3 exp.py --tag main --methods GIN,GCN,Cheb,TAGNet-official --seeds 0,1,2
+python3 exp.py --tag main --methods Final --seeds 3 --ckpt
+python3 exp.py --tag main --methods DBGNN --seeds 2 --onecycle
+python3 exp.py --tag main --methods Final --seeds 4 --ckpt
+python3 exp.py --tag abl --trainsets ds20 --methods ResGatedGCN-wide,GraphConv+int-pd-wide --seeds 0,1,2
+python3 exp.py --tag abl --trainsets ds20 --methods noMP@Final,GCNlayer@Final,noPhys@Final --seeds 0,1,2
+python3 exp.py --tag abl --trainsets ds20 --methods Final-pd0,Final-full,Final-noEdge --seeds 0,1,2
+python3 exp.py --tag abl --trainsets ds20 --methods Final-drop-local,Final-drop-resist,Final-drop-stabres --seeds 0,1,2
+python3 exp.py --tag abl --trainsets ds20 --methods Final-drop-flow,Final-drop-linresp,Final-drop-tree --seeds 0,1,2
+python3 exp.py --tag abl --trainsets ds20 --methods Final-pd0.1,Final-pd0.2 --seeds 0,1,2
+python3 exp.py --tag abl --trainsets ds20 --methods Final-pd0.5,Final-pd0.7 --seeds 0,1,2
+python3 exp.py --tag lc250 --trainsets ds20 --n20 250 --methods Final,GraphConv+int-pd,ResGatedGCN,TAG,PNA --seeds 0,1,2
+python3 classic.py --tag lc250 --trainsets ds20 --n20 250 --methods XGB-int --seeds 0,1,2
+python3 exp.py --tag lc500 --trainsets ds20 --n20 500 --methods Final,GraphConv+int-pd,ResGatedGCN,TAG,PNA --seeds 0,1,2
+python3 classic.py --tag lc500 --trainsets ds20 --n20 500 --methods XGB-int --seeds 0,1,2
+python3 exp.py --tag lc1000 --trainsets ds20 --n20 1000 --methods Final,GraphConv+int-pd,ResGatedGCN,TAG,PNA --seeds 0,1,2
+python3 classic.py --tag lc1000 --trainsets ds20 --n20 1000 --methods XGB-int --seeds 0,1,2
+python3 exp.py --tag lc2000 --trainsets ds20 --n20 2000 --methods Final,GraphConv+int-pd,ResGatedGCN,TAG,PNA --seeds 0,1,2
+python3 classic.py --tag lc2000 --trainsets ds20 --n20 2000 --methods XGB-int --seeds 0,1,2
+python3 exp.py --tag lc4000 --trainsets ds20 --n20 4000 --methods Final,GraphConv+int-pd,ResGatedGCN,TAG,PNA --seeds 0,1,2
+python3 classic.py --tag lc4000 --trainsets ds20 --n20 4000 --methods XGB-int --seeds 0,1,2
+python3 exp.py --tag lc250 --trainsets ds20 --n20 250 --methods DBGNN --seeds 0,1,2 --onecycle
+python3 exp.py --tag lc500 --trainsets ds20 --n20 500 --methods DBGNN --seeds 0,1,2 --onecycle
+python3 exp.py --tag lc1000 --trainsets ds20 --n20 1000 --methods DBGNN --seeds 0,1,2 --onecycle
+python3 exp.py --tag lc2000 --trainsets ds20 --n20 2000 --methods DBGNN --seeds 0,1,2 --onecycle
+python3 exp.py --tag lc4000 --trainsets ds20 --n20 4000 --methods DBGNN --seeds 0,1,2 --onecycle
