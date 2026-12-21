@@ -1,0 +1,278 @@
+# 1) encodings (cache/*.npz); the European grids and the kick windows T=60 and T=120
+python3 features.py ds20:train:0:7000 ds20:valid:0:1500 ds20:test:0:1500 texas:test:0:1
+python3 features.py ds100:train:0:7000 ds100:valid:0:1500 ds100:test:0:1500
+python3 features.py spain:test:0:1 gb:test:0:1 france:test:0:1 germany:test:0:1
+KICK_T=60 CACHE_SUFFIX=_T60 python3 features.py ds20:train:0:7000 ds20:valid:0:1500 ds20:test:0:1500 ds100:train:0:7000 ds100:valid:0:1500 ds100:test:0:1500 texas:test:0:1 > logs/feat_T60.log 2>&1
+KICK_T=120 CACHE_SUFFIX=_T120 python3 features.py ds20:train:0:7000 ds20:valid:0:1500 ds20:test:0:1500 ds100:train:0:7000 ds100:valid:0:1500 ds100:test:0:1500 texas:test:0:1 > logs/feat_T120.log 2>&1
+
+# 2) Monte Carlo labels: check against the benchmark, heterogeneous parameters, continuous injections, higher loading, heterogeneous training grids, failure modes
+python3 het_dataset.py validate 0 10 > logs/het_validate.log 2>&1
+python3 failure_modes.py ds20 0 30 200 > logs/fail_0.log 2>&1
+python3 failure_modes.py ds20 30 60 200 > logs/fail_30.log 2>&1
+python3 het_dataset.py ds20 0 10 > logs/het_ds20_0.log 2>&1
+python3 het_dataset.py ds20 10 20 > logs/het_ds20_10.log 2>&1
+python3 het_dataset.py ds20 20 30 > logs/het_ds20_20.log 2>&1
+python3 het_dataset.py ds20 30 40 > logs/het_ds20_30.log 2>&1
+python3 het_dataset.py ds20 40 50 > logs/het_ds20_40.log 2>&1
+python3 het_dataset.py ds20 50 60 > logs/het_ds20_50.log 2>&1
+python3 het_dataset.py cont20 0 10 > logs/cont20_0.log 2>&1
+python3 het_dataset.py cont20 10 20 > logs/cont20_10.log 2>&1
+python3 het_dataset.py cont20 20 30 > logs/cont20_20.log 2>&1
+python3 het_dataset.py cont20 30 40 > logs/cont20_30.log 2>&1
+python3 het_dataset.py cont20 40 50 > logs/cont20_40.log 2>&1
+python3 het_dataset.py cont20 50 60 > logs/cont20_50.log 2>&1
+python3 het_dataset.py load20 0 10 > logs/load20_0.log 2>&1
+python3 het_dataset.py load20 10 20 > logs/load20_10.log 2>&1
+python3 het_dataset.py load20 20 30 > logs/load20_20.log 2>&1
+python3 het_dataset.py load20 30 40 > logs/load20_30.log 2>&1
+python3 het_dataset.py load20 40 50 > logs/load20_40.log 2>&1
+python3 het_dataset.py load20 50 60 > logs/load20_50.log 2>&1
+python3 het_train.py 0 25 > logs/tr20_0.log 2>&1
+python3 het_train.py 25 50 > logs/tr20_25.log 2>&1
+python3 het_train.py 75 100 > logs/tr20_75.log 2>&1
+python3 het_train.py 50 75 > logs/tr20_50.log 2>&1
+python3 het_train.py 100 125 > logs/tr20_100.log 2>&1
+python3 het_train.py 125 150 > logs/tr20_125.log 2>&1
+python3 het_train.py 150 175 > logs/tr20_150.log 2>&1
+python3 het_train.py 175 200 > logs/tr20_175.log 2>&1
+python3 het_train.py 200 225 > logs/tr20_200.log 2>&1
+python3 het_train.py 225 250 > logs/tr20_225.log 2>&1
+python3 het_train.py 250 275 > logs/tr20_250.log 2>&1
+python3 het_train.py 275 300 > logs/tr20_275.log 2>&1
+python3 het_dataset.py ds100 0 1 > logs/het_ds100_0.log 2>&1
+python3 het_dataset.py ds100 1 2 > logs/het_ds100_1.log 2>&1
+python3 het_dataset.py ds100 2 3 > logs/het_ds100_2.log 2>&1
+python3 het_dataset.py ds100 3 4 > logs/het_ds100_3.log 2>&1
+python3 het_dataset.py ds100 4 5 > logs/het_ds100_4.log 2>&1
+
+# 3) encodings of the new grids
+python3 make_het_cache.py ds20 > logs/het_cache20.log 2>&1
+python3 make_het_cache.py cont20 > logs/cache_cont20.log 2>&1
+python3 make_het_cache.py load20 > logs/cache_load20.log 2>&1
+python3 make_het_train_cache.py > logs/cache_tr20.log 2>&1
+python3 make_het_cache.py ds100 > logs/het_cache100.log 2>&1
+
+# 4) training (results/<tag>.json, preds/, ckpt/)
+python3 exp.py --tag abl2 --methods Final --seeds 0
+python3 exp.py --tag abl2 --methods Final-noOP --seeds 0
+python3 exp.py --tag abl2 --methods noPhys@Final --seeds 0 --ckpt --trainsets ds20
+python3 exp.py --tag abl2 --methods noPhys@Final --seeds 0 --ckpt --trainsets ds100
+python3 exp.py --tag conv --methods Final --seeds 0 --epochs 300 --patience 30 --ckpt --trainsets ds20
+python3 exp.py --tag abl2 --methods Final-drop-flow+linresp --seeds 0 --ckpt --trainsets ds20
+python3 exp.py --tag abl2 --methods Final-sym --seeds 0 --ckpt --trainsets ds20
+python3 exp.py --tag abl2 --methods Final --seeds 1 --ckpt --trainsets ds20
+python3 exp.py --tag abl2 --methods Final --seeds 2 --ckpt --trainsets ds20
+python3 exp.py --tag abl2 --methods Final-noOP --seeds 1 --ckpt --trainsets ds20
+python3 exp.py --tag abl2 --methods Final-noOP --seeds 2 --ckpt --trainsets ds20
+python3 exp.py --tag abl2 --methods noPhys@Final --seeds 1 --ckpt --trainsets ds20
+python3 exp.py --tag abl2 --methods noPhys@Final --seeds 2 --ckpt --trainsets ds20
+python3 exp.py --tag abl2 --methods Final-drop-flow+linresp --seeds 1 --ckpt --trainsets ds20
+python3 exp.py --tag abl2 --methods Final-drop-flow+linresp --seeds 2 --ckpt --trainsets ds20
+python3 exp.py --tag abl2 --methods Final-sym --seeds 1 --ckpt --trainsets ds20
+python3 exp.py --tag abl2 --methods Final-sym --seeds 2 --ckpt --trainsets ds20
+python3 exp.py --tag abl2 --methods Final-noOPnode --seeds 0 --ckpt --trainsets ds20
+python3 exp.py --tag abl2 --methods Final-noOPnode --seeds 1 --ckpt --trainsets ds20
+python3 exp.py --tag abl2 --methods Final-noOPnode --seeds 2 --ckpt --trainsets ds20
+python3 exp.py --tag abl2 --methods Final-noOPline --seeds 0 --ckpt --trainsets ds20
+python3 exp.py --tag abl2 --methods Final-noOPline --seeds 1 --ckpt --trainsets ds20
+python3 exp.py --tag abl2 --methods Final-noOPline --seeds 2 --ckpt --trainsets ds20
+python3 exp.py --tag abl2 --methods Final-topotree --seeds 0 --ckpt --trainsets ds20
+python3 exp.py --tag abl2 --methods Final-topotree --seeds 1 --ckpt --trainsets ds20
+python3 exp.py --tag abl2 --methods Final-topotree --seeds 2 --ckpt --trainsets ds20
+python3 exp.py --tag design --methods GINE+topo --seeds 0 --ckpt --trainsets ds20
+python3 exp.py --tag design --methods GINE+topo --seeds 1 --ckpt --trainsets ds20
+python3 exp.py --tag design --methods GINE+topo --seeds 2 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods DBGNN --onecycle --seeds 0 --epochs 300 --patience 30 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods Final --seeds 0 --epochs 300 --patience 30 --ckpt --trainsets ds100
+python3 exp.py --tag conv --methods Final-noOP --seeds 0 --epochs 300 --patience 30 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods DBGNN --onecycle --seeds 0 --epochs 300 --patience 30 --ckpt --trainsets ds100
+python3 exp.py --tag conv --methods Final-noOP --seeds 0 --epochs 300 --patience 30 --ckpt --trainsets ds100
+python3 exp.py --tag abl2 --methods Final-topotree --seeds 0 --ckpt --trainsets ds100
+python3 exp.py --tag abl2 --methods Final-topotree --seeds 1 --ckpt --trainsets ds100
+python3 exp.py --tag abl2 --methods Final-topotree --seeds 2 --ckpt --trainsets ds100
+python3 exp.py --tag abl2 --methods Final-drop-flow+linresp --seeds 0 --ckpt --trainsets ds100
+python3 exp.py --tag conv --methods Final --seeds 1 --epochs 300 --patience 30 --ckpt --trainsets ds20
+python3 exp.py --tag abl2 --methods Final-sym --seeds 0 --ckpt --trainsets ds100
+python3 exp.py --tag fixed --methods DBGNN --onecycle --seeds 0 --epochs 40 --ckpt --trainsets ds20 ds100
+python3 exp.py --tag conv --methods DBGNN --onecycle --seeds 0 --epochs 300 --patience 0 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods DBGNN --onecycle --seeds 0 --epochs 300 --patience 0 --ckpt --trainsets ds100
+python3 exp.py --tag fixed --methods DBGNN --onecycle --seeds 0 --epochs 40 --ckpt --trainsets ds20,ds100
+python3 exp.py --tag conv --methods Final --seeds 1 --epochs 300 --patience 30 --ckpt --trainsets ds100
+python3 exp.py --tag conv --methods Final --seeds 2 --epochs 300 --patience 30 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods Final-noOP --seeds 1 --epochs 300 --patience 30 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods Final --seeds 2 --epochs 300 --patience 30 --ckpt --trainsets ds100
+python3 exp.py --tag conv --methods Final-noOP --seeds 2 --epochs 300 --patience 30 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods Final-noOP --seeds 1 --epochs 300 --patience 30 --ckpt --trainsets ds100
+python3 exp.py --tag conv --methods noPhys@Final --seeds 0 --epochs 300 --patience 30 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods noPhys@Final --seeds 1 --epochs 300 --patience 30 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods noPhys@Final --seeds 2 --epochs 300 --patience 30 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods Final-topotree --seeds 0 --epochs 300 --patience 30 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods Final-noOP --seeds 2 --epochs 300 --patience 30 --ckpt --trainsets ds100
+python3 exp.py --tag conv --methods Final-topotree --seeds 1 --epochs 300 --patience 30 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods Final-topotree --seeds 2 --epochs 300 --patience 30 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods Final-toporesist --seeds 0 --epochs 300 --patience 30 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods Final-toporesist --seeds 1 --epochs 300 --patience 30 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods Final-toporesist --seeds 2 --epochs 300 --patience 30 --ckpt --trainsets ds20
+python3 finetune_het.py Final 0 >> logs/finetune_het.log 2>&1
+python3 finetune_het.py Final 1 >> logs/finetune_het.log 2>&1
+python3 finetune_het.py Final 2 >> logs/finetune_het.log 2>&1
+python3 finetune_het.py Final-noOP 0 >> logs/finetune_het.log 2>&1
+python3 finetune_het.py Final-noOP 1 >> logs/finetune_het.log 2>&1
+python3 finetune_het.py Final-noOP 2 >> logs/finetune_het.log 2>&1
+python3 finetune_het.py DBGNN+onecycle 0 >> logs/finetune_het.log 2>&1
+python3 exp.py --tag conv --methods DBGNN --onecycle --seeds 1 --epochs 300 --patience 0 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods DBGNN --onecycle --seeds 2 --epochs 300 --patience 0 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods DBGNN --onecycle --seeds 1 --epochs 300 --patience 0 --ckpt --trainsets ds100
+python3 exp.py --tag wide --methods DBGNN-w128 --onecycle --seeds 0 --epochs 40 --ckpt --trainsets ds20
+python3 exp.py --tag wide --methods TAG-wide --seeds 0 --epochs 40 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods DBGNN+enc+line --onecycle --seeds 0 --epochs 300 --patience 0 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods DBGNN --onecycle --seeds 2 --epochs 300 --patience 0 --ckpt --trainsets ds100
+python3 exp.py --tag conv --methods GINE+enc+line --seeds 0 --epochs 300 --patience 30 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods GINE+topo --seeds 0 --epochs 300 --patience 30 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods DBGNN+topo --onecycle --seeds 0 --epochs 300 --patience 0 --ckpt --trainsets ds20
+python3 exp.py --tag design --methods DBGNN+enc+line --onecycle --seeds 0 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods PNA --seeds 0 --epochs 300 --patience 30 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods PNA --seeds 0 --epochs 300 --patience 30 --ckpt --trainsets ds100
+python3 exp.py --tag conv --methods ResGatedGCN --seeds 0 --epochs 300 --patience 30 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods ResGatedGCN --seeds 0 --epochs 300 --patience 30 --ckpt --trainsets ds100
+python3 exp.py --tag conv --methods TAG+int --seeds 0 --epochs 300 --patience 30 --ckpt --trainsets ds20
+python3 exp.py --tag long --methods DBGNN --onecycle --seeds 0 --epochs 2000 --patience 0 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods GraphConv+int-pd --seeds 0 --epochs 300 --patience 30 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods GraphConv+int-pd --seeds 0 --epochs 300 --patience 30 --ckpt --trainsets ds100
+python3 exp.py --tag conv --methods TAG+int --seeds 0 --epochs 300 --patience 30 --ckpt --trainsets ds100
+python3 exp.py --tag conv --methods TAGNet-official --seeds 0 --epochs 1500 --patience 100 --ckpt --trainsets ds20
+python3 exp.py --tag design --methods DBGNN+enc+line --onecycle --seeds 1 --ckpt --trainsets ds20
+python3 exp.py --tag design --methods DBGNN+enc+line --onecycle --seeds 2 --ckpt --trainsets ds20
+python3 exp.py --tag design --methods DBGNN+enc+line --onecycle --seeds 0 --ckpt --trainsets ds100
+python3 exp.py --tag design --methods DBGNN+topo --onecycle --seeds 0 --ckpt --trainsets ds20
+python3 exp.py --tag design --methods DBGNN+topo --onecycle --seeds 1 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods TAGNet-official --seeds 0 --epochs 1500 --patience 100 --ckpt --trainsets ds100
+python3 exp.py --tag design --methods DBGNN+topo --onecycle --seeds 2 --ckpt --trainsets ds20
+python3 exp.py --tag design --methods GINE+topo --seeds 0 --ckpt --trainsets ds100
+python3 exp.py --tag design --methods GINE+enc+line --seeds 0 --ckpt --trainsets ds20
+python3 exp.py --tag design --methods GINE+enc+line --seeds 0 --ckpt --trainsets ds100
+python3 exp.py --tag design --methods TransformerConv+enc+line --seeds 0 --ckpt --trainsets ds20
+python3 exp.py --tag design --methods DBGNN+topo --onecycle --seeds 0 --ckpt --trainsets ds100
+python3 exp.py --tag design --methods TransformerConv+enc+line --seeds 0 --ckpt --trainsets ds100
+python3 exp.py --tag design --methods GraphCON+enc --seeds 0 --ckpt --trainsets ds20
+python3 exp.py --tag design --methods GRAND+enc --seeds 0 --ckpt --trainsets ds20
+python3 exp.py --tag design --methods GraphCON+enc --seeds 0 --ckpt --trainsets ds100
+python3 exp.py --tag design --methods Final-h16 --seeds 0 --ckpt --trainsets ds20
+python3 exp.py --tag design --methods GRAND+enc --seeds 0 --ckpt --trainsets ds100
+python3 exp.py --tag design --methods Final-h32 --seeds 0 --ckpt --trainsets ds20
+python3 exp.py --tag design --methods Final-h16 --seeds 0 --ckpt --trainsets ds100
+python3 exp.py --tag design20 --methods Final-noJK --seeds 0 --trainsets ds20 --ckpt
+python3 exp.py --tag design --methods Final-h32 --seeds 0 --ckpt --trainsets ds100
+python3 exp.py --tag design20 --methods Final-noJK --seeds 1 --trainsets ds20 --ckpt
+python3 exp.py --tag design20 --methods Final-noJK --seeds 2 --trainsets ds20 --ckpt
+python3 exp.py --tag design20 --methods Final-bce --seeds 0 --trainsets ds20 --ckpt
+python3 exp.py --tag design20 --methods Final-bce --seeds 1 --trainsets ds20 --ckpt
+python3 exp.py --tag design20 --methods Final-bce --seeds 2 --trainsets ds20 --ckpt
+python3 exp.py --tag design20 --methods Final-reg-dropnode --seeds 0 --trainsets ds20 --ckpt
+python3 exp.py --tag design20 --methods Final-reg-dropnode --seeds 1 --trainsets ds20 --ckpt
+python3 exp.py --tag design20 --methods Final-reg-dropnode --seeds 2 --trainsets ds20 --ckpt
+python3 exp.py --tag design20 --methods Final-reg-feat --seeds 0 --trainsets ds20 --ckpt
+python3 exp.py --tag design20 --methods Final-reg-feat --seeds 1 --trainsets ds20 --ckpt
+python3 exp.py --tag design20 --methods Final-reg-feat --seeds 2 --trainsets ds20 --ckpt
+python3 exp.py --tag design20 --methods Final-reg-dropedge --seeds 0 --trainsets ds20 --ckpt
+python3 exp.py --tag design20 --methods Final-reg-dropedge --seeds 1 --trainsets ds20 --ckpt
+python3 exp.py --tag design20 --methods Final-reg-dropedge --seeds 2 --trainsets ds20 --ckpt
+python3 exp.py --tag design20 --methods Final-reg-token --seeds 0 --trainsets ds20 --ckpt
+python3 exp.py --tag design20 --methods Final-reg-token --seeds 1 --trainsets ds20 --ckpt
+python3 exp.py --tag design20 --methods Final-reg-token --seeds 2 --trainsets ds20 --ckpt
+python3 exp.py --tag design20 --methods Final-reg-indicator --seeds 0 --trainsets ds20 --ckpt
+python3 exp.py --tag design20 --methods Final-reg-indicator --seeds 1 --trainsets ds20 --ckpt
+python3 exp.py --tag design20 --methods Final-reg-indicator --seeds 2 --trainsets ds20 --ckpt
+python3 exp.py --tag design20 --methods Final-pd0 --seeds 0 --trainsets ds20 --ckpt
+python3 exp.py --tag design20 --methods Final-pd0 --seeds 1 --trainsets ds20 --ckpt
+python3 exp.py --tag design20 --methods Final-pd0 --seeds 2 --trainsets ds20 --ckpt
+CACHE_SUFFIX=_T60 python3 exp.py --tag design20_T60 --methods Final --seeds 0 --trainsets ds20
+CACHE_SUFFIX=_T60 python3 exp.py --tag design20_T60 --methods Final --seeds 1 --trainsets ds20
+CACHE_SUFFIX=_T60 python3 exp.py --tag design20_T60 --methods Final --seeds 2 --trainsets ds20
+CACHE_SUFFIX=_T120 python3 exp.py --tag design20_T120 --methods Final --seeds 1 --trainsets ds20
+CACHE_SUFFIX=_T120 python3 exp.py --tag design20_T120 --methods Final --seeds 0 --trainsets ds20
+CACHE_SUFFIX=_T120 python3 exp.py --tag design20_T120 --methods Final --seeds 2 --trainsets ds20
+python3 exp.py --tag conv --methods ResGatedGCN --seeds 1 --epochs 300 --patience 30 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods PNA --seeds 1 --epochs 300 --patience 30 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods TAG+int --seeds 1 --epochs 300 --patience 30 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods GraphConv+int-pd --seeds 1 --epochs 300 --patience 30 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods ResGatedGCN --seeds 2 --epochs 300 --patience 30 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods TAG+int --seeds 2 --epochs 300 --patience 30 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods PNA --seeds 2 --epochs 300 --patience 30 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods GraphConv+int-pd --seeds 2 --epochs 300 --patience 30 --ckpt --trainsets ds20
+python3 exp.py --tag design --methods GINE+enc+line --seeds 1 --ckpt --trainsets ds20
+python3 exp.py --tag design --methods GraphCON+enc --seeds 1 --ckpt --trainsets ds20
+python3 exp.py --tag design --methods TransformerConv+enc+line --seeds 1 --ckpt --trainsets ds20
+python3 exp.py --tag design --methods Final-h16 --seeds 1 --ckpt --trainsets ds20
+python3 exp.py --tag design --methods GRAND+enc --seeds 1 --ckpt --trainsets ds20
+python3 exp.py --tag design --methods GINE+enc+line --seeds 2 --ckpt --trainsets ds20
+python3 exp.py --tag design --methods Final-h32 --seeds 1 --ckpt --trainsets ds20
+python3 exp.py --tag design --methods GraphCON+enc --seeds 2 --ckpt --trainsets ds20
+python3 exp.py --tag design --methods TransformerConv+enc+line --seeds 2 --ckpt --trainsets ds20
+python3 exp.py --tag design --methods Final-h16 --seeds 2 --ckpt --trainsets ds20
+python3 exp.py --tag design --methods GRAND+enc --seeds 2 --ckpt --trainsets ds20
+python3 exp.py --tag design --methods Final-h32 --seeds 2 --ckpt --trainsets ds20
+python3 exp.py --tag wide --methods TAG-wide --seeds 1 --epochs 40 --ckpt --trainsets ds20
+python3 exp.py --tag wide --methods DBGNN-w128 --onecycle --seeds 1 --epochs 40 --ckpt --trainsets ds20
+python3 exp.py --tag wide --methods TAG-wide --seeds 2 --epochs 40 --ckpt --trainsets ds20
+python3 exp.py --tag wide --methods DBGNN-w128 --onecycle --seeds 2 --epochs 40 --ckpt --trainsets ds20
+python3 exp.py --tag abl2 --methods Final --seeds 1 --ckpt --trainsets ds100
+python3 exp.py --tag abl2 --methods Final --seeds 2 --ckpt --trainsets ds100
+python3 exp.py --tag abl2 --methods Final-noOP --seeds 1 --ckpt --trainsets ds100
+python3 exp.py --tag abl2 --methods Final-noOP --seeds 2 --ckpt --trainsets ds100
+python3 exp.py --tag abl2 --methods noPhys@Final --seeds 1 --ckpt --trainsets ds100
+python3 exp.py --tag abl2 --methods noPhys@Final --seeds 2 --ckpt --trainsets ds100
+python3 exp.py --tag abl2 --methods Final-drop-flow+linresp --seeds 1 --ckpt --trainsets ds100
+python3 exp.py --tag abl2 --methods Final-drop-flow+linresp --seeds 2 --ckpt --trainsets ds100
+python3 exp.py --tag abl2 --methods Final-sym --seeds 1 --ckpt --trainsets ds100
+python3 exp.py --tag abl2 --methods Final-sym --seeds 2 --ckpt --trainsets ds100
+python3 exp.py --tag abl2_100 --methods Final-drop-local --seeds 0 --trainsets ds100 --ckpt
+python3 exp.py --tag abl2_100 --methods Final-drop-resist --seeds 0 --trainsets ds100 --ckpt
+python3 exp.py --tag design --methods Final-noEdge --seeds 0 --ckpt --trainsets ds100
+python3 exp.py --tag design --methods Final-noEdge --seeds 1 --ckpt --trainsets ds100
+python3 exp.py --tag abl2_100 --methods Final-drop-stabres --seeds 0 --trainsets ds100 --ckpt
+python3 exp.py --tag abl2_100 --methods Final-drop-flow --seeds 0 --trainsets ds100 --ckpt
+python3 exp.py --tag abl2_100 --methods Final-drop-linresp --seeds 0 --trainsets ds100 --ckpt
+python3 exp.py --tag abl2_100 --methods Final-drop-tree --seeds 0 --trainsets ds100 --ckpt
+python3 exp.py --tag design --methods GINE+topo --seeds 1 --ckpt --trainsets ds100
+python3 exp.py --tag abl2_100 --methods Final-drop-local --seeds 1 --trainsets ds100 --ckpt
+python3 exp.py --tag abl2_100 --methods Final-drop-resist --seeds 1 --trainsets ds100 --ckpt
+python3 exp.py --tag abl2_100 --methods Final-drop-stabres --seeds 1 --trainsets ds100 --ckpt
+python3 exp.py --tag abl2_100 --methods Final-drop-flow --seeds 1 --trainsets ds100 --ckpt
+python3 exp.py --tag abl2_100 --methods Final-drop-linresp --seeds 1 --trainsets ds100 --ckpt
+python3 exp.py --tag abl2_100 --methods Final-drop-tree --seeds 1 --trainsets ds100 --ckpt
+python3 exp.py --tag design --methods GINE+enc+line --seeds 1 --ckpt --trainsets ds100
+python3 exp.py --tag design --methods GraphCON+enc --seeds 1 --ckpt --trainsets ds100
+python3 exp.py --tag design --methods TransformerConv+enc+line --seeds 1 --ckpt --trainsets ds100
+python3 exp.py --tag design --methods Final-h16 --seeds 1 --ckpt --trainsets ds100
+python3 exp.py --tag design --methods GRAND+enc --seeds 1 --ckpt --trainsets ds100
+python3 exp.py --tag design --methods Final-h32 --seeds 1 --ckpt --trainsets ds100
+python3 exp.py --tag conv --methods TAGNet-official --seeds 1 --epochs 1500 --patience 100 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods TAGNet-official --seeds 2 --epochs 1500 --patience 100 --ckpt --trainsets ds20
+python3 exp.py --tag conv --methods TAGNet-official --seeds 1 --epochs 1500 --patience 100 --ckpt --trainsets ds100
+python3 exp.py --tag conv --methods TAGNet-official --seeds 2 --epochs 1500 --patience 100 --ckpt --trainsets ds100
+python3 exp.py --tag design --methods DBGNN+enc+line --onecycle --seeds 1 --ckpt --trainsets ds100
+python3 exp.py --tag design --methods DBGNN+topo --onecycle --seeds 1 --ckpt --trainsets ds100
+python3 exp.py --tag design --methods GraphCON+enc --seeds 2 --ckpt --trainsets ds100
+
+# 5) evaluation of the trained models on the European grids and the new test sets
+python3 eval_zeroshot.py conv > logs/zeroshot_conv.log 2>&1
+python3 eval_zeroshot.py conv >> logs/zeroshot_conv.log 2>&1
+python3 eval_zeroshot.py fixed >> logs/zeroshot_fixed.log 2>&1
+python3 eval_zeroshot.py wide >> logs/zeroshot_wide.log 2>&1
+python3 eval_zeroshot.py long >> logs/zeroshot_long.log 2>&1
+python3 eval_zeroshot.py abl2 > logs/zeroshot_abl2.log 2>&1
+python3 eval_zeroshot.py abl2_100 > logs/zeroshot_abl2_100.log 2>&1
+python3 eval_zeroshot.py design > logs/zeroshot_design.log 2>&1
+
+# 6) computing time, scaling and sparse encodings
+python3 profile_encodings.py texas > logs/profile_texas.log 2>&1
+python3 profile_encodings.py ds100 > logs/profile_ds100.log 2>&1
+python3 profile_encodings.py ds20 > logs/profile_ds20.log 2>&1
+python3 scaling.py texas > logs/scaling_texas.log 2>&1
+python3 scaling.py curve > logs/scaling_curve.log 2>&1
+python3 sparse_check.py > logs/sparse_check.log 2>&1
+
+# 7) analyses on saved predictions, then tables and figures
+python3 revision_analyses.py phys growth failures clip bootstrap knn labels
+python3 build_figdata_rev.py

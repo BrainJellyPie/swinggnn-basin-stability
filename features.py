@@ -20,8 +20,14 @@ CACHE = os.path.join(ROOT, "cache"); os.makedirs(CACHE, exist_ok=True)
 SPLIT_DIR = {("ds20", "train"): "ds20/ds20/train", ("ds20", "valid"): "ds20/ds20/valid", ("ds20", "test"): "ds20/ds20/test",
              ("ds100", "train"): "ds100/ds100/train", ("ds100", "valid"): "ds100/ds100/valid", ("ds100", "test"): "ds100/ds100/test",
              ("texas", "test"): "texas/texas"}
+# real grid topologies of the companion data of Nauck et al. (Zenodo 10686691), same dynamics and label protocol as Texas
+_REAL = os.path.join(DATA, "europe", "datasets")
+SPLIT_DIR.update({("spain", "test"): os.path.join(_REAL, "osf_spain"), ("gb", "test"): os.path.join(_REAL, "osf_gb"),
+                  ("france", "test"): os.path.join(_REAL, "osf_france"), ("germany", "test"): os.path.join(_REAL, "elmod")})
 CSV_COLS = ["P", "degree", "average_neighbor_degree", "clustering", "current_flow_betweenness_centrality", "closeness_centrality"]
-T_GRID = np.linspace(0.0, 30.0, 241)[1:]  # linear-response time grid
+KICK_T = float(os.environ.get("KICK_T", "30"))           # window of the linear kick response
+T_GRID = np.linspace(0.0, KICK_T, int(round(8 * KICK_T)) + 1)[1:]  # linear-response time grid (step 0.125)
+CACHE_SUFFIX = os.environ.get("CACHE_SUFFIX", "")
 
 
 def lap_pinv(L):
@@ -224,15 +230,17 @@ def process(ds, split, idx_range=None):
     keys = sorted(f.keys(), key=int)
     if idx_range is not None:
         keys = keys[idx_range[0]:idx_range[1]]
-    tgt = {t: h5py.File(os.path.join(d, f"{t}.h5"), "r") for t in ["snbs", "mfd", "tm"]}
+    tgt = {t: h5py.File(os.path.join(d, f"{t}.h5"), "r") for t in ["snbs", "mfd", "tm"] if os.path.exists(os.path.join(d, f"{t}.h5"))}
     csv = pd.read_csv(os.path.join(d, "input_features.csv"), index_col=0)
+    if "P" not in csv.columns:  # companion files have no index column
+        csv = pd.read_csv(os.path.join(d, "input_features.csv"))
     allkeys = sorted(f.keys(), key=int)
     sizes = {k: len(f[k]["node_features"]) for k in allkeys[:1]}
     n0 = sizes[allkeys[0]]
     out = {"node": [], "edge": [], "ei": [], "graph": [], "y": [], "csv": [], "gid": [], "nnodes": []}
     names = None
     t0 = time.time()
-    off_csv = {k: i * n0 for i, k in enumerate(allkeys)} if ds != "texas" else {allkeys[0]: 0}
+    off_csv = {k: i * n0 for i, k in enumerate(allkeys)} if len(allkeys) > 1 else {allkeys[0]: 0}
     for gi, k in enumerate(keys):
         P = np.array(f[k]["node_features"], dtype=float)
         ei = np.array(f[k]["edge_index"], dtype=np.int64) - 1
@@ -244,14 +252,14 @@ def process(ds, split, idx_range=None):
         out["node"].append(np.stack([feats[c] for c in names], 1).astype(np.float32))
         out["edge"].append(ef.astype(np.float32)); out["ei"].append(ei)
         out["graph"].append([gfeat["n"], gfeat["lam2"], gfeat["kirchhoff"], float(gfeat["ok"]), gfeat["mean_deg"]])
-        out["y"].append(np.stack([np.array(tgt[t][k]) for t in ["snbs", "mfd", "tm"]], 1).astype(np.float32))
+        out["y"].append(np.stack([np.array(tgt[t][k]) if t in tgt else np.full(n, np.nan) for t in ["snbs", "mfd", "tm"]], 1).astype(np.float32))
         o = off_csv[k]
         out["csv"].append(csv.iloc[o:o + n][CSV_COLS].values.astype(np.float32))
         out["gid"].append(int(k)); out["nnodes"].append(n)
         if gi % 500 == 0:
             print(ds, split, gi, len(keys), f"{time.time() - t0:.1f}s", flush=True)
     nn_ = np.array(out["nnodes"]); ne = np.array([len(e) for e in out["ei"]])
-    np.savez_compressed(os.path.join(CACHE, f"{ds}_{split}.npz"), node=np.concatenate(out["node"]), edge=np.concatenate(out["edge"]),
+    np.savez_compressed(os.path.join(CACHE, f"{ds}_{split}{CACHE_SUFFIX}.npz"), node=np.concatenate(out["node"]), edge=np.concatenate(out["edge"]),
                         ei=np.concatenate(out["ei"]), graph=np.array(out["graph"]), y=np.concatenate(out["y"]),
                         csv=np.concatenate(out["csv"]), gid=np.array(out["gid"]), nnodes=nn_, nedges=ne, names=np.array(names))
     print("saved", ds, split, len(keys), f"{time.time() - t0:.1f}s", "fixed-point ok frac", np.mean([g[3] for g in out["graph"]]), flush=True)

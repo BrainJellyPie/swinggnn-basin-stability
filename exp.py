@@ -17,6 +17,7 @@ from torch_geometric.utils import degree
 from common import load_raw, Scaler, to_graphs, r2, mae, SETTINGS, EXTENSIVE, BINARY
 import models as M
 import swing_variants as M3
+import revision_models as RV
 from models import INT_DIM
 import fastswing; fastswing.enable()
 
@@ -27,7 +28,6 @@ BS = {"ds20": 64, "ds100": 16}
 FULL = {("ds20", "train"): 7000, ("ds20", "valid"): 1500, ("ds20", "test"): 1500,
         ("ds100", "train"): 7000, ("ds100", "valid"): 1500, ("ds100", "test"): 1500, ("texas", "test"): 1}
 
-# ----------------------------------------------------------------------------------------------------------
 # encoding groups of the 32 size-intensive node encodings (column names after dropping EXTENSIVE)
 NAMES37 = ['P', 'degree', 'AP', 'A2P', 'nb_deg_mean', 'nb_deg_min', 'nb_deg_max', 'Lp_ii', 'Lp_ii_raw', 'R_nb_mean',
            'R_nb_max', 'R_nb_min', 'LJp_ii', 'LJp_ii_raw', 'RJ_nb_max', 'RJ_nb_mean', 'load_max', 'load_sum', 'margin_min',
@@ -87,6 +87,9 @@ def build(name):
        Final-pd{p}                = encoding-dropout sensitivity
        Final-drop-{g1+g2}         = encoding-group ablation;  Final-noEdge = constant edge encodings
        Final-L{k}                 = depth sensitivity"""
+    rv = RV.build(name, INT_NAMES, GROUPS)
+    if rv is not None: return rv
+    if name.startswith("DBGNN-w"): return M.DBGNN(hidden=int(name[7:]))   # DBGNN widened to about the size of SwingGNN
     if name == "Final": return M3.build("SwingGNN-int-pd")
     if name.startswith("Final-pd"): return M3.Single("int", pd=float(name[8:]))
     if name.startswith("Final-drop-"): return Masked(drop_groups=name[11:].split("+"))
@@ -102,7 +105,6 @@ def build(name):
     return M3.build(name)
 
 
-# ----------------------------------------------------------------------------------------------------------
 class Data_:
     """Loads cached physics features once and builds PyG graph lists for a given training-set scale."""
     def __init__(self, target="snbs", n20=7000, n100=7000, nval=1500):
@@ -143,7 +145,7 @@ def set_pna_deg(tr):
     M.PNA_DEG = h
 
 
-def train(name, D, trds, seed, epochs=40, onecycle=False, log=None, val_batches=None):
+def train(name, D, trds, seed, epochs=40, onecycle=False, log=None, val_batches=None, patience=0):
     torch.manual_seed(seed); np.random.seed(seed)
     tr = D.graphs(trds, trds, "train")
     if "PNA" in name: set_pna_deg(tr)
@@ -156,31 +158,45 @@ def train(name, D, trds, seed, epochs=40, onecycle=False, log=None, val_batches=
         opt = torch.optim.Adam(model.parameters(), lr=mlr)
         sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=mlr, epochs=epochs, steps_per_epoch=len(loader),
                                                     div_factor=d0, final_div_factor=d1); step_sched = True
+    elif patience:
+        # convergence protocol: halve the learning rate when the validation R2 has not improved for 10 epochs
+        opt = torch.optim.Adam(model.parameters(), lr=3e-3)
+        sched = torch.optim.lr_scheduler.ReduceLROnPlateau(opt, mode="max", factor=0.5, patience=10, min_lr=1e-5)
+        step_sched = "plateau"
     else:
         opt = torch.optim.Adam(model.parameters(), lr=3e-3)
         sched, step_sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, epochs), False
     vb = val_batches if val_batches is not None else collate(D.graphs(trds, trds, "valid"), 256)
     best, best_state, hist, tl = -1e9, None, [], []
+    bce = getattr(model, "loss", "mse") == "bce"
+    # early stopping: stop after `patience` epochs without a new best validation R2; with a one-cycle schedule the
+    # counter starts after the warm-up (30% of the epochs)
+    min_ep = int(0.3 * epochs) if onecycle else 0
+    best_ep = 0
     t0 = time.time()
     for ep in range(epochs):
         model.train(); s, c = 0.0, 0
         for b in loader:
             opt.zero_grad()
             out = model(b)
-            loss = F.mse_loss(out, b.y)
+            loss = F.binary_cross_entropy(out.clamp(1e-6, 1 - 1e-6), b.y) if bce else F.mse_loss(out, b.y)
             if getattr(model, "aux", None) is not None:
                 loss = loss + 0.5 * sum(F.mse_loss(a, b.y) for a in model.aux)
             loss.backward(); torch.nn.utils.clip_grad_norm_(model.parameters(), 10.0); opt.step()
-            if step_sched: sched.step()
+            if step_sched is True: sched.step()
             s += float(loss) * b.num_graphs; c += b.num_graphs
-        if sched is not None and not step_sched: sched.step()
+        if sched is not None and step_sched is False: sched.step()
         y, p = predict(model, vb)
         v = r2(y, p); hist.append(round(v, 5)); tl.append(round(s / c, 6))
         if not np.isfinite(v): v = -1e9
+        if step_sched == "plateau": sched.step(v)
         if v > best:
-            best, best_state = v, copy.deepcopy(model.state_dict())
+            best, best_state, best_ep = v, copy.deepcopy(model.state_dict()), ep + 1
         if log: print(f"  [{name} {trds} s{seed}] ep{ep + 1:02d} loss={s / c:.5f} val={v:.4f} t={time.time() - t0:.0f}s", file=log, flush=True)
+        if patience and ep + 1 >= min_ep and ep + 1 - max(best_ep, min_ep) >= patience:
+            break
     model.load_state_dict(best_state)
+    model.best_epoch, model.epochs_run = best_ep, len(hist)
     return model, best, hist, tl, time.time() - t0
 
 
@@ -196,7 +212,7 @@ def save_json(path, fn):
 
 
 def run(tag, methods, seeds, n20=7000, n100=7000, trainsets=("ds20", "ds100"), epochs=40, target="snbs",
-        onecycle=False, save_preds=True, save_ckpt=False, nval=1500):
+        onecycle=False, save_preds=True, save_ckpt=False, nval=1500, patience=0):
     D = Data_(target, n20, n100, nval)
     out = os.path.join(RES, f"{tag}.json")
     logf = open(os.path.join(ROOT, "logs", f"train_{tag}.log"), "a")
@@ -208,8 +224,9 @@ def run(tag, methods, seeds, n20=7000, n100=7000, trainsets=("ds20", "ds100"), e
             t0 = time.time(); rec = {"val": {}, "hist": {}, "loss": {}, "train_s": {}, "test": {}}
             mods = {}
             for trds in trainsets:
-                m, v, hist, tl, ts = train(name, D, trds, seed, epochs, onecycle, logf, vb[trds])
+                m, v, hist, tl, ts = train(name, D, trds, seed, epochs, onecycle, logf, vb[trds], patience)
                 mods[trds] = m; rec["val"][trds] = v; rec["hist"][trds] = hist; rec["loss"][trds] = tl; rec["train_s"][trds] = ts
+                rec.setdefault("best_epoch", {})[trds] = m.best_epoch; rec.setdefault("epochs_run", {})[trds] = m.epochs_run
                 if save_ckpt:
                     torch.save(m.state_dict(), os.path.join(CKPT, f"{tag}__{key}__{trds}__s{seed}.pt"))
             if shift_vb is not None:
@@ -223,8 +240,19 @@ def run(tag, methods, seeds, n20=7000, n100=7000, trainsets=("ds20", "ds100"), e
             rec["n_params"] = sum(q.numel() for q in mods[trainsets[0]].parameters())
             rec["time_s"] = time.time() - t0; rec["n20"], rec["n100"], rec["epochs"] = n20, n100, epochs
             if save_preds:
-                np.savez_compressed(os.path.join(PRED, f"{tag}__{key}__s{seed}.npz"), **preds)
-            save_json(out, lambda res: res.setdefault(key, {}).__setitem__(str(seed), rec))
+                pf = os.path.join(PRED, f"{tag}__{key}__s{seed}.npz")
+                if os.path.exists(pf):   # jobs for the two training sizes run separately: keep the other size
+                    old = dict(np.load(pf)); old.update(preds); preds = old
+                np.savez_compressed(pf, **preds)
+            def merge(res):
+                cur = res.setdefault(key, {}).get(str(seed))
+                if cur is None:
+                    res[key][str(seed)] = rec; return
+                for f, v in rec.items():
+                    if isinstance(v, dict) and isinstance(cur.get(f), dict): cur[f].update(v)
+                    elif f == "time_s": cur[f] = cur.get(f, 0.0) + v
+                    else: cur[f] = v
+            save_json(out, merge)
             print(f"DONE {tag} {key} s{seed} {rec['time_s']:.0f}s val=" +
                   " ".join(f"{k}={v:.4f}" for k, v in rec['val'].items()), file=logf, flush=True)
             print(f"DONE {tag} {key} s{seed} {rec['time_s']:.0f}s", flush=True)
@@ -238,6 +266,7 @@ if __name__ == "__main__":
     ap.add_argument("--epochs", type=int, default=40); ap.add_argument("--target", default="snbs")
     ap.add_argument("--onecycle", action="store_true"); ap.add_argument("--nopreds", action="store_true")
     ap.add_argument("--ckpt", action="store_true"); ap.add_argument("--nval", type=int, default=1500)
+    ap.add_argument("--patience", type=int, default=0)
     a = ap.parse_args()
     run(a.tag, a.methods.split(","), [int(s) for s in a.seeds.split(",")], a.n20, a.n100, tuple(a.trainsets.split(",")),
-        a.epochs, a.target, a.onecycle, not a.nopreds, a.ckpt, a.nval)
+        a.epochs, a.target, a.onecycle, not a.nopreds, a.ckpt, a.nval, a.patience)

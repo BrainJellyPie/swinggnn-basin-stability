@@ -72,7 +72,6 @@ class APPNPWrap(nn.Module):
         return self.prop(self.lin(x), ei)
 
 
-# --------------------------------------------------------------------------------------------
 # Official baselines (Nauck et al. companion code, re-implemented with identical layer settings)
 class TAGNetOfficial(nn.Module):
     """TAGNet_ray config from train_small_TAG.py: TAGConv 1->20->20->1, K=3, BatchNorm, ReLU, ReLU, None, sigmoid."""
@@ -140,7 +139,6 @@ class DBGNN(nn.Module):
         return torch.sigmoid(self.out(x)).squeeze(-1)
 
 
-# --------------------------------------------------------------------------------------------
 class SwingLayer(nn.Module):
     """Swing-informed message passing.
     (i) stability-Laplacian diffusion  sum_j w_ij (h_j - h_i),  w_ij = learned positive function of the

@@ -20,7 +20,7 @@ EXTENSIVE = ["Lp_ii_raw", "LJp_ii_raw", "lr_e_w", "fiedler", "low_part"]
 
 
 def load_raw(ds, split, max_graphs=None):
-    d = np.load(os.path.join(CACHE, f"{ds}_{split}.npz"))
+    d = np.load(os.path.join(CACHE, f"{ds}_{split}{os.environ.get('CACHE_SUFFIX', '')}.npz"))
     nn_, ne = d["nnodes"], d["nedges"]
     G = len(nn_) if max_graphs is None else min(max_graphs, len(nn_))
     no, eo = np.concatenate([[0], np.cumsum(nn_)]), np.concatenate([[0], np.cumsum(ne)])
